@@ -1,0 +1,28 @@
+{
+  "summary": "Completed the exact one-pass sample-data happy path through Review and simulated receipt. Submission busy-state, single-request behavior, receipt reference, simulation-only wording, and receipt controls passed; Start a new demo navigation failed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Receipt -> Start a new demo",
+        "issue": "Clicking Start a new demo does not return to the fresh application wizard; the receipt remains visible and Load sample data cannot be found.",
+        "affected_selectors": ["[data-testid=\"new-application-button\"]", "[data-testid=\"load-sample-data-button\"]"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_3.json"],
+  "action_items": ["Reset receipt state when Start a new demo is clicked, or provide a restart handler that calls setReceipt(null) along with clearing the draft."],
+  "critical_code_review_comments": ["Receipt onRestart is wired directly to clearDraft, but clearDraft never calls setReceipt(null); this makes the Start a new demo control functionally ineffective."],
+  "updated_files": ["/app/test_reports/iteration_3.json"],
+  "success_rate": {"backend": "not tested (frontend-only request)", "frontend": "90% (9/10 requested checks)"},
+  "seed_data_creation": "Used the visible synthetic sample data; one simulated application submission was sent.",
+  "retest_needed": true,
+  "should_call_test_agent_after_fix": true,
+  "context_for_next_testing_agent": "Exact steps passed: Load sample data, About you, Contact, Work & income, Documents, Signature, Review, checked consent, disabled busy submit, one POST, receipt reference, Simulation only, and receipt controls. Re-test Start a new demo after clearing receipt state. POST /api/applications is INTENTIONALLY MOCKED simulation persistence.",
+  "rca of the issue": "Receipt renders early when receipt is truthy. The Start a new demo button invokes clearDraft, which resets data/step/draft flags but does not reset receipt, so App remains in the if (receipt) return <Receipt ...> branch."
+}

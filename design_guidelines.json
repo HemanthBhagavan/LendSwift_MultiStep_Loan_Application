@@ -1,0 +1,28 @@
+{
+  "app_type": "hybrid_fullstack",
+  "theme": "light",
+  "typography": {
+    "heading_font": "Outfit",
+    "body_font": "Plus Jakarta Sans",
+    "weights": ["400", "500", "600", "700", "800"]
+  },
+  "colors": {
+    "archetype": "ORGANIC & EARTHY / FINTECH TRUST",
+    "primary": "#0F172A",
+    "accent": "#0D9488",
+    "success": "#10B981",
+    "warning": "#F59E0B",
+    "destructive": "#EF4444",
+    "background": "#F8FAFC",
+    "card": "#FFFFFF",
+    "border": "#E2E8F0"
+  },
+  "component_path": "/app/frontend/src/components",
+  "instructions_to_main_agent": "Build a polished, professional LendSwift Loan Application wizard with 8 conditional steps, INR formatting, local drafts, mock verification, document upload, signature capture, affordability calculator, and MongoDB synthetic submission storage.",
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "Every interactive and key informational element MUST include a data-testid attribute.",
+    "Do not use complete transparent backgrounds in headers or overlays.",
+    "Use sonner for toasts.",
+    "Use Lucide icons and Tailwind CSS."
+  ]
+}
