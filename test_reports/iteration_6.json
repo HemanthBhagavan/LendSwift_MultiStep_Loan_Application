@@ -1,0 +1,23 @@
+{
+  "summary": "Tested new /api/tts endpoint and three ReadAloud buttons on Review + Receipt pages. All 5 TTS backend tests and 6 existing regression tests passed (11/11). Frontend E2E verified: Review page shows 'Read summary aloud' + 'Read consent aloud' with correct testids; Receipt page shows 'Hear your confirmation'. Clicking each button triggers POST /api/tts returning 200 audio/mpeg. Loading -> Stop label transition observed on review button.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_tts.py",
+    "/app/backend/tests/test_lendswift_api.py",
+    "/app/test_reports/pytest/tts_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py: X-TTS-Cache header always reports 'hit' because the key is inserted into _tts_cache before the header check (cosmetic only, does not affect functionality).",
+    "In-memory _tts_cache is process-local; on multi-worker deploys cache hit rate will be lower. Acceptable for demo.",
+    "TTS response missing explicit Content-Length in Response constructor (FastAPI/Starlette adds it automatically for bytes, so no action needed)."
+  ],
+  "updated_files": ["/app/backend/tests/test_tts.py"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100% (3/3 buttons)"},
+  "test_credentials": "N/A (no auth in this app)",
+  "seed_data_creation": "Two TEST_ prefixed applications created via existing regression tests in demo_applications collection.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "TTS feature fully validated. Backend tests in /app/backend/tests/test_tts.py cover happy path (mp3 bytes), caching (byte-identical repeat), empty-text 422, >4096 chars 422, and unknown-voice fallback to 'nova'. UI wiring uses data-testid: review-read-aloud-button, consent-read-aloud-button, receipt-read-aloud-button. pytest.ini in /app/backend uses xdist; when running from /app top-level pass -o addopts=\"\" to disable it, or run from /app/backend."
+}

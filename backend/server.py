@@ -1,11 +1,14 @@
 from datetime import datetime, timezone
 from pathlib import Path
+import hashlib
 import logging
 import os
+import re
 import uuid
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, FastAPI, HTTPException
+from emergentintegrations.llm.openai import OpenAITextToSpeech
+from fastapi import APIRouter, FastAPI, HTTPException, Response
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
@@ -16,6 +19,10 @@ client = AsyncIOMotorClient(os.environ["MONGO_URL"])
 db = client[os.environ["DB_NAME"]]
 app = FastAPI(title="LendSwift Demo API")
 api_router = APIRouter(prefix="/api")
+
+_tts_client = OpenAITextToSpeech(api_key=os.environ["EMERGENT_LLM_KEY"])
+_tts_cache: dict[str, bytes] = {}
+_TTS_VOICES = {"alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"}
 
 
 class VerificationRequest(BaseModel):
@@ -33,6 +40,19 @@ class ApplicationSubmission(BaseModel):
     affordability: float
     consent_version: str = "Demo consent v1.0"
     data: dict = Field(default_factory=dict)
+
+
+class TTSRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=4096)
+    voice: str = "nova"
+
+
+def _clean_for_tts(text: str) -> str:
+    text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"`{1,3}[^`]*`{1,3}", "", text)
+    text = re.sub(r"[*_#>~|]", "", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:4096]
 
 
 @api_router.get("/")
@@ -70,6 +90,31 @@ async def create_application(payload: ApplicationSubmission):
     doc.update({"reference": reference, "created_at": datetime.now(timezone.utc).isoformat(), "mode": "simulation"})
     await db.demo_applications.insert_one(doc)
     return {"reference": reference, "created_at": doc["created_at"], "mode": "simulation"}
+
+
+@api_router.post("/tts")
+async def synthesize_speech(payload: TTSRequest):
+    voice = payload.voice if payload.voice in _TTS_VOICES else "nova"
+    cleaned = _clean_for_tts(payload.text)
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="Text is empty after sanitization.")
+    key = hashlib.sha256(f"{cleaned}|{voice}|tts-1|mp3".encode()).hexdigest()
+    audio = _tts_cache.get(key)
+    cache_status = "hit" if audio is not None else "miss"
+    if audio is None:
+        try:
+            audio = await _tts_client.generate_speech(text=cleaned, model="tts-1", voice=voice, response_format="mp3")
+        except Exception as exc:
+            logging.exception("TTS generation failed")
+            raise HTTPException(status_code=502, detail="Voice narration is unavailable right now. Please retry.") from exc
+        if len(_tts_cache) >= 64:
+            _tts_cache.pop(next(iter(_tts_cache)))
+        _tts_cache[key] = audio
+    return Response(
+        content=audio,
+        media_type="audio/mpeg",
+        headers={"Cache-Control": "public, max-age=86400", "X-TTS-Cache": cache_status},
+    )
 
 
 app.include_router(api_router)

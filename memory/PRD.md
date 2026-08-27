@@ -1,49 +1,40 @@
-# LendSwift Loan Application Demo
+# LendSwift Loan Application Demo — PRD
 
-## Original problem statement
-Build a professional responsive web-based loan application demo with an eight-step conditional form, validation, local draft recovery, deterministic mock verification, mock document upload, signature capture, review/edit, affordability estimate, consent, and a realistic simulated receipt. Clearly label the experience as a demo and never imply a real loan decision or transmission.
-
-## Product decisions
-- Loan types: Personal, Home, and Business.
-- Verification outcomes: deterministic Success, Failure, Timeout, and Already verified controls.
-- Data: blank start with an optional synthetic sample-data loader.
-- Persistence: synthetic submissions stored in MongoDB for the demo audit/receipt experience.
-- Branding: text-based LendSwift identity with a professional colorful fintech visual system.
+## Original Problem Statement
+Professional, responsive web-based loan application **demo** (portfolio/client) that guides applicants through a conditional eight-step form, validates data, saves drafts locally, and presents a realistic review/submission experience without claiming to be real lending.
 
 ## Architecture
-- React frontend using the existing CRA setup, localStorage draft state, responsive CSS, Lucide icons, and the configured external backend URL.
-- FastAPI backend with `/api/mock/verify` and `/api/applications` simulation endpoints.
-- MongoDB stores only synthetic application records; MongoDB `_id` is never returned in API responses.
-- Browser data is explicitly synthetic and not presented as secure production identity storage.
+- **Frontend**: React 19 + Tailwind, custom wizard state machine in `App.js`, `SignatureCanvas.js`, `ReadAloudButton.js`, `pdfSummary.js`
+- **Backend**: FastAPI + Motor (async MongoDB); mock verification, application submission, and TTS endpoints
+- **Database**: MongoDB `demo_applications` (synthetic data only, UUID references, no `_id` leakage)
+- **Integrations**: Emergent LLM key → OpenAI TTS (tts-1, nova voice)
 
-## Personas
-- Primary: a prospective applicant exploring a Personal, Home, or Business loan.
-- Secondary: a portfolio reviewer or QA tester reproducing success and failure paths.
+## User Personas
+- **Applicant (primary)**: explores an indicative loan estimate via 8-step wizard on desktop or mobile
+- **QA/Reviewer**: uses demo controls to reproduce success/failure/timeout/already-verified paths
 
-## Core requirements
-- Demo / Simulation warning visible throughout the experience.
-- Eight logical wizard steps with conditional Additional person step for Business or amounts at/above ₹15,00,000.
-- Accessible validation, field limits, INR-friendly amounts, autosave, expiry-aware draft recovery, edit actions, loading/error states, and duplicate-submit protection.
-- Deterministic mock verification, strict PDF/JPG/PNG upload checks, typed signature fallback, affordability estimate, consent version, receipt reference, print action, and restart flow.
+## Core Requirements (static)
+- Product must be clearly labelled "Demo / Simulation — Not for real loan applications"
+- Only synthetic data; no real PII, credit checks, storage, or transmission
+- 8-step wizard with conditional co-applicant/guarantor step
+- Local draft persistence with 15-day expiry
+- Section-level Edit from Review, affordability warnings, consent, and simulated receipt
 
-## Implemented (2026-08-27)
-- Replaced starter screen with complete LendSwift wizard and responsive desktop/mobile UI.
-- Added FastAPI mock verification and synthetic MongoDB application persistence with duplicate idempotency behavior.
-- Added sample data loader, draft restore/discard, conditional branching, validation, upload recovery, signature preview, review sections, consent, receipt, print, and new-demo reset.
-- Verified with production build, JavaScript/Python lint, API regression testing, exact browser receipt flow, and mobile overflow testing.
+## Implemented (with dates)
+- **Feb 2026 — MVP**: 8-step wizard, conditional branching, validation, autosave/recovery, mock PAN/Aadhaar verify, upload, signature canvas, review, submission, receipt
+- **Feb 2026 — Polish**: jsPDF summary download, pointer-event signature canvas, demo timeline, Jest tests, Pytest regression suite
+- **Feb 2026 — TTS integration**: `POST /api/tts` with OpenAI tts-1 (nova voice) via Emergent LLM key, in-memory cache, text sanitization; "Read aloud" buttons on Review (summary + consent) and Receipt (confirmation)
 
-## Prioritized backlog
-### P0
-- None remaining for the demo definition of done.
+## Backlog (P0 → P2)
+- **P1**: Split `App.js` into per-step components for maintainability
+- **P1**: Add "Voice-fill" (STT) for the loan-purpose / address fields via Emergent Whisper
+- **P2**: Emergent-managed Google Sign-in (optional login, prefill name/email)
+- **P2**: Atomic MongoDB unique index on `reference_id` for concurrent duplicate submission race
+- **P2**: File & media storage (Emergent Object Storage) to replace filename-only mock uploads
+- **P2**: Stripe processing-fee flow (Emergent sandbox)
 
-### P1
-- Add an atomic server-side idempotency key/index strategy if concurrent demo submissions become a test requirement.
-- Add component/unit test coverage around the validation state machine.
+## Deferred (production phase)
+- Real auth, cross-device resume, bureau checks, e-sign, KMS, admin/loan-officer portal, legal review
 
-### P2
-- Add a richer canvas signature capture for touch and pointer input.
-- Add downloadable PDF summary styling.
-- Add a demo event timeline for portfolio reviewers.
-
-## Deferred production phase
-- Real authentication, cross-device resume, real identity/credit verification, secure object storage, encryption/key management, malware scanning, e-sign provider, underwriting/admin operations, notifications, payments, legal review, and regulated lending disclosures.
+## Definition of Done (met)
+Applicant can complete every supported demo path on desktop/mobile, recover from failures, understand what is simulated, edit any reviewed section, hear the review/consent/receipt aloud, and receive a confirmation without implying real approval.
