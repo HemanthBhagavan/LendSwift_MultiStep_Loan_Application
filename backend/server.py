@@ -13,9 +13,10 @@ from typing import Optional
 import httpx
 import requests
 from dotenv import load_dotenv
+from emergentintegrations.llm.chat import LlmChat, StreamDone, TextDelta, UserMessage
 from emergentintegrations.llm.openai import OpenAISpeechToText, OpenAITextToSpeech
 from fastapi import APIRouter, Cookie, Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 from starlette.middleware.cors import CORSMiddleware
@@ -113,6 +114,16 @@ class TTSRequest(BaseModel):
 
 class SessionExchange(BaseModel):
     session_id: str = Field(..., min_length=1)
+
+
+class InsightsRequest(BaseModel):
+    loan_type: str = Field(..., min_length=1, max_length=32)
+    loan_amount: float = Field(..., ge=0)
+    monthly_income: float = Field(..., ge=0)
+    monthly_expenses: float = Field(..., ge=0)
+    affordability: float = Field(..., ge=0)
+    employment: str = ""
+    loan_purpose: str = ""
 
 
 def _clean_for_tts(text: str) -> str:
@@ -329,6 +340,60 @@ async def auth_logout(session_token: Optional[str] = Cookie(default=None)):
     resp = JSONResponse({"ok": True})
     resp.delete_cookie("session_token", path="/", samesite="none", secure=True)
     return resp
+
+
+# ── Smart Insights (Claude Sonnet 4.6) ─────────────────────────────────
+INSIGHTS_SYSTEM = (
+    "You are a friendly demo assistant for LendSwift, a loan application SIMULATION. "
+    "Given synthetic applicant data, produce EXACTLY three short, non-financial-advice tips "
+    "the applicant might consider when exploring the loan. Each tip must:\n"
+    "- start with a bold 2-4 word title followed by a colon\n"
+    "- be one plain sentence, under 22 words, in warm everyday language\n"
+    "- avoid any promise of approval, rate, or credit decision\n"
+    "- be safe generic guidance (not personalised financial advice)\n"
+    "Return exactly three tips as markdown bullets ('- **Title**: sentence'). "
+    "End with a one-line disclaimer: 'These are demo suggestions, not financial advice.'"
+)
+
+
+@api_router.post("/insights/stream")
+async def insights_stream(payload: InsightsRequest):
+    prompt = (
+        "Applicant data (synthetic, demo):\n"
+        f"- Loan type: {payload.loan_type}\n"
+        f"- Amount explored: ₹{int(payload.loan_amount):,}\n"
+        f"- Monthly income: ₹{int(payload.monthly_income):,}\n"
+        f"- Monthly expenses: ₹{int(payload.monthly_expenses):,}\n"
+        f"- Monthly headroom: ₹{int(payload.affordability):,}\n"
+        f"- Employment: {payload.employment or 'not shared'}\n"
+        f"- Purpose: {payload.loan_purpose or 'not shared'}\n\n"
+        "Please write the three tips now."
+    )
+
+    async def event_generator():
+        session_id = f"insights-{uuid.uuid4().hex[:8]}"
+        chat = (
+            LlmChat(api_key=EMERGENT_LLM_KEY, session_id=session_id, system_message=INSIGHTS_SYSTEM)
+            .with_model("anthropic", "claude-sonnet-4-6")
+        )
+        try:
+            async for event in chat.stream_message(UserMessage(text=prompt)):
+                if isinstance(event, TextDelta):
+                    chunk = (event.content or "").replace("\r", "")
+                    if chunk:
+                        yield f"data: {chunk.encode('unicode_escape').decode()}\n\n"
+                elif isinstance(event, StreamDone):
+                    yield "event: done\ndata: [DONE]\n\n"
+                    break
+        except Exception:
+            logging.exception("Insights stream failed")
+            yield "event: error\ndata: Insights are unavailable right now.\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
+    )
 
 
 # ── App wiring ─────────────────────────────────────────────────────────

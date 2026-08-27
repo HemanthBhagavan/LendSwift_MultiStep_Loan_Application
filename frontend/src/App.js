@@ -6,6 +6,7 @@ import { SignatureCanvas } from "@/components/SignatureCanvas";
 import { ReadAloudButton } from "@/components/ReadAloudButton";
 import { VoiceInput } from "@/components/VoiceInput";
 import { GoogleSignIn, useAuthBootstrap } from "@/components/GoogleSignIn";
+import { SmartInsights } from "@/components/SmartInsights";
 import { downloadSummary, buildSummaryPdf } from "@/utils/pdfSummary";
 import "@/App.css";
 
@@ -121,7 +122,7 @@ function App() {
         <div>
           <p className="eyebrow">A calmer way to explore borrowing</p>
           <h1>Your loan story,<br /><em>step by step.</em></h1>
-          <p className="intro-copy">A guided estimate for your next move. Eight simple steps, clear numbers, and no surprises.</p>
+          <p className="intro-copy">A guided estimate for your next move. Clear steps, clear numbers, and no surprises.</p>
           <button className="sample-btn" onClick={loadSample} data-testid="load-sample-data-button"><Sparkles size={15} /> Load sample data</button>
         </div>
         <div className="trust-note"><ShieldCheck size={22} /><div><strong>Private by design</strong><span>Use only synthetic demo details. This is not a credit decision.</span></div></div>
@@ -237,9 +238,19 @@ function Review({ data, update, affordability, onEdit, narrationLang, setNarrati
   const sections = [["Loan details", `${data.loanType || "—"} · ${money(data.loanAmount)}`, 0], ["About you", data.fullName || "Not completed", 1], ["Contact", data.email || "Not completed", 2], ["Work & income", `${money(data.monthlyIncome)} monthly income`, 3], ["Documents & signature", `${data.documents.length} file · ${data.signature ? "Signed" : "Signature missing"}`, 5]];
   const consentText = CONSENT_TEXTS[narrationLang];
   const summarySpoken = `Here is your LendSwift summary. You are exploring a ${data.loanType || "loan"} of ${money(data.loanAmount)}. Applicant ${data.fullName || "not completed"}. Monthly income ${money(data.monthlyIncome)}. Indicative monthly headroom ${money(affordability)}. This is only an indicative estimate, not a pre-approval or a lending decision.`;
+  const insightsPayload = {
+    loan_type: data.loanType || "personal",
+    loan_amount: Number(data.loanAmount || 0),
+    monthly_income: Number(data.monthlyIncome || 0),
+    monthly_expenses: Number(data.monthlyExpenses || 0),
+    affordability: Number(affordability || 0),
+    employment: data.employment || "",
+    loan_purpose: data.loanPurpose || "",
+  };
   return <div className="review">
     <div className="review-estimate"><div><span>Your indicative headroom</span><strong>{money(affordability)}</strong><small>This is an estimate, not pre-approval or a lending decision.</small></div><ClipboardCheck size={30} /></div>
     <div className="review-listen"><ReadAloudButton text={summarySpoken} label="Read summary aloud" testid="review-read-aloud-button" /><span>Prefer to listen? Play a spoken recap of your application.</span></div>
+    <SmartInsights payload={insightsPayload} />
     {sections.map(([title, value, index]) => <div className="review-row" key={title}><div><strong>{title}</strong><span>{value}</span></div><button onClick={() => onEdit(index)} data-testid={`edit-${title.toLowerCase().replaceAll(" ", "-")}-button`}>Edit</button></div>)}
     <label className="consent"><input type="checkbox" checked={data.consent} onChange={(e) => update("consent", e.target.checked)} data-testid="consent-checkbox" /><span>{consentText}</span></label>
     <div className="consent-listen">

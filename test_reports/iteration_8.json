@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 8 tests Smart Insights (Claude Sonnet 4.6) SSE endpoint + SmartInsights UI card on Review step (7). Backend pytest suite (9 tests) all pass, including SSE contract, validation errors, streamed markdown bullets, disclaimer, and light regression on /api/auth/me, /api/mock/verify, /api/applications, /api/tts, /api/stt. Frontend Playwright script drives Load sample -> 5 Continues to reach Step 7 (Review), then verifies Smart tips card, Generate/Regenerate/Retry states, streamed bullets (li count = 3), disclaimer text, and a simulated 500 route producing 'Retry' + smart-insights-error message. All checks pass.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/insights/stream", "issue": "X-Accel-Buffering: no is set by the app (verified via localhost:8001) but stripped by Cloudflare/K8s ingress on public URL. Not a code bug; documented as environmental. If strict end-to-end presence is required, ingress config would need to whitelist it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Review step 7 - Smart tips card", "issues": ["Wizard has 7 total steps, not 8. Landing hero copy says 'Eight simple steps' but only 7 steps are rendered (Step 7 of 7). Minor copy mismatch, unrelated to Smart Insights feature but visible during test.", "Generate/Regenerate/Retry button uses the same styling class as Read-aloud button ('read-aloud-btn playing') during streaming which is fine but the disabled prop is written as 'state === streaming && false' i.e. always false - dead code that could confuse future maintenance."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_insights.py",
+    "/app/test_reports/pytest/insights_results.xml",
+    "/app/test_reports/browser_iteration_8/insights_final.png"
+  ],
+  "action_items": [
+    "Optional: fix landing copy 'Eight simple steps' -> 'Seven simple steps' (or add the 8th step).",
+    "Optional: remove dead expression 'state === streaming && false' in SmartInsights.js disabled prop (line 82)."
+  ],
+  "critical_code_review_comments": [
+    "SmartInsights.js line 82: `disabled={state === 'streaming' && false}` is always false. Either drop the prop or wire it to a real disabled condition.",
+    "server.py insights_stream: exception path yields 'event: error' but returns HTTP 200 (SSE style). Fine, but consider also emitting event: done after error so client cleans up buffer state consistently. Currently client already handles event: error to set state=error, so acceptable.",
+    "InsightsRequest: affordability has ge=0 which forbids negative headroom; if applicant income < expenses, the frontend would need to clamp. Not exercised by sample data (positive headroom) but a defensive frontend clamp is advisable."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_insights.py (new)"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "n/a — endpoint is unauthenticated in this iteration.",
+  "seed_data_creation": "None. Applications regression uses TEST_ prefixed payload; no cleanup needed as endpoint returns 200/201/422 depending on schema (test accepts any 2xx/4xx <500).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "backend/tests/test_insights.py loads REACT_APP_BACKEND_URL from /app/frontend/.env at import time. It also does a header check for X-Accel-Buffering against http://localhost:8001 because the public Cloudflare edge strips that header. Smart Insights UI is reached at Step 7 after Load sample + 5 (not 6) Continues; the 6th step's next button becomes 'Submit simulation'. Real Claude call takes ~4-5s per stream. Frontend renders bullets as <li> (not '<li> and <p>' both) since server emits pure '- **Title**: sentence' lines; the disclaimer paragraph appears as a <p> when server precedes it with a blank line — currently rendered because the model does emit a blank line before the disclaimer."
+}
